@@ -1,0 +1,123 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:get/get.dart';
+import 'package:khs/controllers/my_button_controller.dart';
+import 'package:khs/widgets/custom_snackbar.dart';
+
+class AddToCartController extends GetxController {
+  RxList<String> cartItems = <String>[].obs;
+  RxBool isDone = false.obs; // Use RxBool for reactivity
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  static AddToCartController get to => Get.find<AddToCartController>();
+  final MyButtonController myButtonController = MyButtonController();
+
+  void addToCart(String item) {
+    // Check if the item already exists in the cart
+    if (cartItems.contains(item)) {
+      // Show a snackbar or any other notification
+      CustomSnackBar.show(
+          title: 'Item Exists', message: 'This item is already in your cart');
+    } else {
+      // If the item is not in the cart, add it
+      cartItems.add(item);
+      // Update the cart in Firebase
+      _updateCartInFirebase();
+    }
+  }
+
+  void clearCart() {
+    cartItems.clear();
+    _updateCartInFirebase();
+  }
+
+  Future<void> _updateCartInFirebase() async {
+    // Assuming you have a user ID for the logged-in user
+    String userId = FirebaseAuth.instance.currentUser!.uid;
+    try {
+      myButtonController.isLoading.value = true;
+      // Update the Firestore document with the updated cartItems
+      await _firestore.collection('users').doc(userId).update({
+        'cartList': FieldValue.arrayUnion(cartItems),
+      }).whenComplete(
+        () {
+          CustomSnackBar.show(
+              title: 'Success', message: 'Cart is Successfully added');
+          myButtonController.isLoading.value = false;
+        },
+      ).onError(
+        (error, stackTrace) {
+          CustomSnackBar.show(title: 'Error', message: error.toString());
+        },
+      );
+      myButtonController.isLoading.value = false;
+      // Get.to(() => CartPage());
+      myButtonController.isLoading.value = false;
+    } catch (e) {
+      // print("Error updating cart in Firebase: $e");
+      myButtonController.isLoading.value = false;
+    }
+  }
+
+  Future<void> removeFromCartById(String itemId) async {
+    // Check if the item exists in the cart
+    isDone.value = true;
+    if (cartItems.contains(itemId)) {
+      cartItems.remove(itemId);
+      update(); // Trigger UI update
+    }
+
+    // Assuming you have a user ID for the logged-in user
+    String userId = FirebaseAuth.instance.currentUser!.uid;
+
+    try {
+      // Use transaction to ensure atomic updates
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        // Fetch the existing cartItems from Firestore
+        DocumentSnapshot<Map<String, dynamic>> userDoc =
+            await _firestore.collection('users').doc(userId).get();
+
+        List<String> existingCart =
+            List<String>.from(userDoc.data()?['cartList'] ?? []);
+
+        // Remove the item with the specified itemId
+        existingCart.remove(itemId);
+
+        // Update the Firestore document with the updated cartItems
+        // transaction.update(
+        //   _firestore.collection('users').doc(userId),
+        //   {'cartList': FieldValue.arrayRemove(existingCart)},
+        // );
+        transaction.update(
+          _firestore.collection('users').doc(userId),
+          {'cartList': existingCart},
+        );
+      });
+      isDone.value = false;
+    } catch (e) {
+      // print("Error removing item from cart in Firebase: $e");
+      isDone.value = false;
+    }
+  }
+
+  Future<void> fetchCartFromFirebase() async {
+    // Assuming you have a user ID for the logged-in user
+    String userId = FirebaseAuth.instance.currentUser!.uid;
+    myButtonController.isLoading.value = true;
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> userDoc =
+          await _firestore.collection('users').doc(userId).get();
+
+      if (userDoc.exists) {
+        List<String> savedCart =
+            List<String>.from(userDoc.data()?['cartList'] ?? []);
+
+        cartItems.assignAll(savedCart);
+        myButtonController.isLoading.value = false;
+      }
+    } catch (e) {
+      // print("Error fetching cart from Firebase: $e");
+      myButtonController.isLoading.value = false;
+    }
+  }
+}

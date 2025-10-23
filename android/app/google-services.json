@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "424477852122",
+    "project_id": "home-services-5be2a",
+    "storage_bucket": "home-services-5be2a.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:424477852122:android:badffb5fd8dfb22eaec0e3",
+        "android_client_info": {
+          "package_name": "com.example.home__services"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA55o797FGRkyWStMGk5-SMubh6oRvyOPc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
